@@ -1,0 +1,50 @@
+name: Build Windows EXE
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Build EXE
+        run: >
+          pyinstaller --noconfirm --windowed --name TurboDownloader
+          --icon icon.ico --collect-all yt_dlp --collect-all yt_dlp_ejs
+          --collect-all imageio_ffmpeg main.py
+
+      - name: Smoke test (import check)
+        shell: pwsh
+        run: |
+          $p = Start-Process dist/TurboDownloader/TurboDownloader.exe -PassThru
+          Start-Sleep 15
+          if ($p.HasExited) { Write-Error "EXE exited early (code $($p.ExitCode))"; exit 1 }
+          Stop-Process -Id $p.Id -Force
+
+      - name: Build installer (Setup.exe)
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer.iss
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TurboDownloader-Setup
+          path: installer_output/TurboDownloader-Setup.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TurboDownloader-Portable
+          path: dist/TurboDownloader
