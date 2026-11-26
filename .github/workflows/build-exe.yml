@@ -4,13 +4,16 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
@@ -39,12 +42,22 @@ jobs:
           choco install innosetup -y --no-progress
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer.iss
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: TurboDownloader-Setup
           path: installer_output/TurboDownloader-Setup.exe
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: TurboDownloader-Portable
           path: dist/TurboDownloader
+
+      - name: Publish download page (GitHub Release)
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag 2>$null
+          $notes = "حمّل TurboDownloader-Setup.exe ودوس عليه دبل كليك للتثبيت.`n`nلو ويندوز طلّع رسالة Windows protected your PC: دوس More info ثم Run anyway."
+          gh release create latest installer_output/TurboDownloader-Setup.exe --title "Turbo Downloader - أحدث نسخة" --notes "$notes" --target $env:GITHUB_SHA
