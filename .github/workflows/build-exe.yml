@@ -28,7 +28,16 @@ jobs:
           --icon icon.ico --collect-all yt_dlp --collect-all yt_dlp_ejs
           --collect-all imageio_ffmpeg main.py
 
-      - name: Smoke test (import check)
+      - name: Bundle Deno (needed by YouTube)
+        shell: pwsh
+        run: |
+          $v = (Invoke-RestMethod https://registry.npmjs.org/@deno/win32-x64/latest).version
+          Invoke-WebRequest "https://registry.npmjs.org/@deno/win32-x64/-/win32-x64-$v.tgz" -OutFile deno.tgz
+          tar -xzf deno.tgz
+          Copy-Item package/deno.exe dist/TurboDownloader/deno.exe
+          & dist/TurboDownloader/deno.exe --version
+
+      - name: Smoke test (portable EXE)
         shell: pwsh
         run: |
           $p = Start-Process dist/TurboDownloader/TurboDownloader.exe -PassThru
@@ -36,21 +45,37 @@ jobs:
           if ($p.HasExited) { Write-Error "EXE exited early (code $($p.ExitCode))"; exit 1 }
           Stop-Process -Id $p.Id -Force
 
-      - name: Build installer (Setup.exe)
+      - name: Build installer (Arabic / English)
         shell: pwsh
         run: |
-          choco install innosetup -y --no-progress
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer.iss
+          choco install nsis -y --no-progress
+          New-Item -ItemType Directory -Force installer_output | Out-Null
+          & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" /V2 installer.nsi
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Test the installer (silent install + run + uninstall)
+        shell: pwsh
+        run: |
+          Start-Process installer_output/TurboDownloader-Setup.exe -ArgumentList "/S" -Wait
+          $dir = "$env:LOCALAPPDATA\Programs\Turbo Downloader"
+          foreach ($f in "TurboDownloader.exe", "deno.exe", "language.txt", "uninstall.exe") {
+            if (-not (Test-Path "$dir\$f")) { Write-Error "missing after install: $f"; exit 1 }
+          }
+          Write-Host "language.txt = $(Get-Content "$dir\language.txt")"
+          $p = Start-Process "$dir\TurboDownloader.exe" -PassThru
+          Start-Sleep 15
+          if ($p.HasExited) { Write-Error "installed app exited early (code $($p.ExitCode))"; exit 1 }
+          Stop-Process -Id $p.Id -Force
+          Start-Sleep 2
+          Start-Process "$dir\uninstall.exe" -ArgumentList "/S" -Wait
+          Start-Sleep 5
+          if (Test-Path "$dir\TurboDownloader.exe") { Write-Error "uninstall left the app behind"; exit 1 }
+          Write-Host "install / run / uninstall OK"
 
       - uses: actions/upload-artifact@v5
         with:
           name: TurboDownloader-Setup
           path: installer_output/TurboDownloader-Setup.exe
-
-      - uses: actions/upload-artifact@v5
-        with:
-          name: TurboDownloader-Portable
-          path: dist/TurboDownloader
 
       - name: Publish download page (GitHub Release)
         if: github.ref == 'refs/heads/main'
@@ -59,5 +84,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag 2>$null
-          $notes = "حمّل TurboDownloader-Setup.exe ودوس عليه دبل كليك للتثبيت.`n`nلو ويندوز طلّع رسالة Windows protected your PC: دوس More info ثم Run anyway."
-          gh release create latest installer_output/TurboDownloader-Setup.exe --title "Turbo Downloader - أحدث نسخة" --notes "$notes" --target $env:GITHUB_SHA
+          $notes = "Download TurboDownloader-Setup.exe and double-click it. The installer asks for Arabic or English.`n`nحمّل TurboDownloader-Setup.exe ودوس عليه دبل كليك. التثبيت بيسألك عربي ولا إنجليزي.`n`nIf Windows shows 'Windows protected your PC': click More info, then Run anyway."
+          gh release create latest installer_output/TurboDownloader-Setup.exe --title "Turbo Downloader" --notes "$notes" --target $env:GITHUB_SHA

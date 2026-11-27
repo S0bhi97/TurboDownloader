@@ -20,6 +20,8 @@ import urllib.request
 import uuid
 from dataclasses import asdict, dataclass, field
 
+from .i18n import T
+
 APP_NAME = "Turbo Downloader"
 APP_DIR = os.path.join(os.path.expanduser("~"), ".turbo_downloader")
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -30,17 +32,17 @@ MIN_SEGMENT = 1024 * 1024     # أصغر حجم لجزء في التقسيم ا�
 
 # ------------------------------------------------------------------ التصنيفات
 CATEGORIES = {
-    "video": ("فيديو", "Video", ("mp4", "mkv", "webm", "avi", "mov", "flv", "wmv", "m4v",
+    "video": (T("فيديو"), "Video", ("mp4", "mkv", "webm", "avi", "mov", "flv", "wmv", "m4v",
                                   "3gp", "ts", "mpg", "mpeg", "m2ts", "vob")),
-    "audio": ("صوت", "Music", ("mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "wma", "amr")),
-    "compressed": ("ملفات مضغوطة", "Compressed", ("zip", "rar", "7z", "tar", "gz", "bz2", "xz",
+    "audio": (T("صوت"), "Music", ("mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "wma", "amr")),
+    "compressed": (T("ملفات مضغوطة"), "Compressed", ("zip", "rar", "7z", "tar", "gz", "bz2", "xz",
                                                     "tgz", "iso", "img", "cab")),
-    "documents": ("مستندات", "Documents", ("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx",
+    "documents": (T("مستندات"), "Documents", ("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx",
                                            "txt", "epub", "csv", "odt", "rtf", "srt")),
-    "programs": ("برامج", "Programs", ("exe", "msi", "apk", "dmg", "deb", "rpm", "appimage",
+    "programs": (T("برامج"), "Programs", ("exe", "msi", "apk", "dmg", "deb", "rpm", "appimage",
                                        "bat", "jar", "xapk", "pkg")),
-    "images": ("صور", "Images", ("jpg", "jpeg", "png", "gif", "webp", "bmp", "svg", "ico", "tiff")),
-    "other": ("أخرى", "Other", ()),
+    "images": (T("صور"), "Images", ("jpg", "jpeg", "png", "gif", "webp", "bmp", "svg", "ico", "tiff")),
+    "other": (T("أخرى"), "Other", ()),
 }
 DOWNLOAD_EXTS = {e for _, _, exts in CATEGORIES.values() for e in exts}
 
@@ -190,11 +192,11 @@ def target_dir(settings, explicit_dir, category):
 
 # ------------------------------------------------------------------ عنصر التحميل
 STATUS_AR = {
-    "queued": "في الانتظار",
-    "downloading": "جاري التحميل",
-    "paused": "متوقف",
-    "completed": "اكتمل",
-    "error": "خطأ",
+    "queued": T("في الانتظار"),
+    "downloading": T("جاري التحميل"),
+    "paused": T("متوقف"),
+    "completed": T("اكتمل"),
+    "error": T("خطأ"),
 }
 
 
@@ -414,7 +416,7 @@ class HttpTask(BaseTask):
     # -------------------------------------------------------------- probe
     def _probe(self):
         it = self.item
-        it.detail = "جاري الاتصال بالسيرفر..."
+        it.detail = T("جاري الاتصال بالسيرفر...")
         info = probe_http(it.url, self.settings, it.headers)
         if info["is_html"] and it.kind == "auto":
             raise NeedsMedia()
@@ -436,7 +438,7 @@ class HttpTask(BaseTask):
     def _run_single(self):
         it = self.item
         it.connections = 1
-        it.detail = "اتصال واحد (السيرفر لا يدعم التقسيم)"
+        it.detail = T("اتصال واحد (السيرفر لا يدعم التقسيم)")
         it.downloaded = 0
         self._last_bytes = 0
         retries = 0
@@ -511,7 +513,7 @@ class HttpTask(BaseTask):
         if self.stop_evt.is_set():
             return
         if any(s[2] <= s[1] for s in it.segments):
-            raise self.errors[-1] if self.errors else IOError("تعذر إكمال التحميل")
+            raise self.errors[-1] if self.errors else IOError(T("تعذر إكمال التحميل"))
 
     def _spawn(self, idx):
         t = threading.Thread(target=self._worker, args=(idx,), daemon=True)
@@ -530,7 +532,7 @@ class HttpTask(BaseTask):
                 hdr["Range"] = f"bytes={seg[2]}-{seg[1]}"
                 with open_url(it.url, self.settings, hdr) as r, open(part, "r+b") as f:
                     if r.status != 206:
-                        raise IOError("السيرفر رفض التحميل المقسم")
+                        raise IOError(T("السيرفر رفض التحميل المقسم"))
                     f.seek(seg[2])
                     while not self.stop_evt.is_set():
                         chunk = r.read(CHUNK)
@@ -652,7 +654,7 @@ def quality_options(info, has_ffmpeg):
     if has_ffmpeg:
         heights = sorted({f["height"] for f in fmts
                           if f.get("height") and f.get("vcodec") not in (None, "none")}, reverse=True)
-        opts.append(("أفضل جودة متاحة", "bv*+ba/b", False, "video"))
+        opts.append((T("أفضل جودة متاحة"), "bv*+ba/b", False, "video"))
         for h in heights:
             vs = [size(f) for f in fmts if f.get("height") == h and f.get("vcodec") not in (None, "none")]
             est = (max(vs) if vs else 0) + best_audio
@@ -660,16 +662,16 @@ def quality_options(info, has_ffmpeg):
             fmt = (f"bv*[height<={h}][ext=mp4]+ba[ext=m4a]/bv*[height<={h}]+ba/"
                    f"b[height<={h}]/b")
             opts.append((lbl, fmt, False, "video"))
-        opts.append(("صوت فقط MP3" + (f"   (~{human_size(best_audio)})" if best_audio else ""),
+        opts.append((T("صوت فقط MP3") + (f"   (~{human_size(best_audio)})" if best_audio else ""),
                      "ba/b", True, "audio"))
     else:
         prog = [f for f in fmts if f.get("vcodec") not in (None, "none")
                 and f.get("acodec") not in (None, "none")]
         heights = sorted({f["height"] for f in prog if f.get("height")}, reverse=True)
-        opts.append(("أفضل جودة متاحة (بدون FFmpeg)", "b", False, "video"))
+        opts.append((T("أفضل جودة متاحة (بدون FFmpeg)"), "b", False, "video"))
         for h in heights:
             opts.append((_label_height(h), f"b[height<={h}]/b", False, "video"))
-        opts.append(("صوت فقط (M4A)", "ba[ext=m4a]/ba/b", False, "audio"))
+        opts.append((T("صوت فقط (M4A)"), "ba[ext=m4a]/ba/b", False, "audio"))
     if not fmts:  # قايمة تشغيل أو موقع مش بيرجع جودات
         heights = [2160, 1440, 1080, 720, 480, 360]
         opts = opts[:1]
@@ -677,7 +679,7 @@ def quality_options(info, has_ffmpeg):
             fmt = (f"bv*[height<={h}][ext=mp4]+ba[ext=m4a]/bv*[height<={h}]+ba/b[height<={h}]/b"
                    if has_ffmpeg else f"b[height<={h}]/b")
             opts.append((_label_height(h), fmt, False, "video"))
-        opts.append(("صوت فقط MP3" if has_ffmpeg else "صوت فقط (M4A)",
+        opts.append((T("صوت فقط MP3") if has_ffmpeg else T("صوت فقط (M4A)"),
                      "ba/b" if has_ffmpeg else "ba[ext=m4a]/ba/b", has_ffmpeg, "audio"))
     return opts
 
@@ -686,7 +688,7 @@ def analyze_url(url, settings):
     """يحلل الرابط قبل التحميل ويرجع كل المعلومات اللي محتاجها نافذة الإضافة"""
     url = url.strip()
     if not re.match(r"^(https?|ftp)://", url, re.I):
-        raise ValueError("الرابط غير صحيح - لازم يبدأ بـ http:// أو https://")
+        raise ValueError(T("الرابط غير صحيح - لازم يبدأ بـ http:// أو https://"))
     if not url_has_download_ext(url) and media_extractor_for(url):
         return analyze_media(url, settings)
     try:
@@ -754,7 +756,7 @@ class MediaTask(BaseTask):
             import yt_dlp
             from yt_dlp.utils import DownloadCancelled
         except ImportError:
-            it.error = "مكتبة yt-dlp غير مثبتة"
+            it.error = T("مكتبة yt-dlp غير مثبتة")
             self.result = "error"
             return
         try:
@@ -794,7 +796,7 @@ class MediaTask(BaseTask):
                     pps.append({"key": "FFmpegSubtitlesConvertor", "format": "srt"})
             if pps:
                 opts["postprocessors"] = pps
-            it.detail = "جاري جلب معلومات الفيديو..."
+            it.detail = T("جاري جلب معلومات الفيديو...")
             self._file_done = 0
             with yt_dlp.YoutubeDL(opts) as ydl:
                 info = ydl.extract_info(it.url, download=True)
@@ -802,7 +804,7 @@ class MediaTask(BaseTask):
                 self.result = "paused"
                 return
             if info is None:
-                raise RuntimeError("فشل التحميل")
+                raise RuntimeError(T("فشل التحميل"))
             if it.playlist:
                 it.filepath = os.path.join(folder, sanitize_filename(info.get("title") or ""))
                 if not os.path.isdir(it.filepath):
@@ -841,7 +843,7 @@ class MediaTask(BaseTask):
             it.eta = d.get("eta") or 0
             it.connections = self.settings.get("connections", 8) if d.get("fragment_index") else 1
             vc = info.get("vcodec")
-            part = "صوت" if vc == "none" else "فيديو"
+            part = T("صوت") if vc == "none" else T("فيديو")
             if it.playlist:
                 idx = info.get("playlist_index") or "?"
                 cnt = info.get("n_entries") or info.get("playlist_count") or "?"
@@ -849,34 +851,34 @@ class MediaTask(BaseTask):
                 if not it.filename:
                     it.filename = info.get("playlist_title") or info.get("playlist") or "Playlist"
             else:
-                it.detail = f"جاري تحميل {part}"
+                it.detail = T("جاري تحميل {p}", p=part)
                 if not it.filename or it.filename == it.url:
                     it.filename = info.get("title") or it.filename
         elif st == "finished":
-            it.detail = "جاري المعالجة..."
+            it.detail = T("جاري المعالجة...")
 
     def _pphook(self, d):
         if d.get("status") == "started":
             name = d.get("postprocessor", "")
-            self.item.detail = {"Merger": "جاري دمج الصوت والفيديو...",
-                                "ExtractAudio": "جاري التحويل إلى MP3..."}.get(name, "جاري المعالجة...")
+            self.item.detail = {"Merger": T("جاري دمج الصوت والفيديو..."),
+                                "ExtractAudio": T("جاري التحويل إلى MP3...")}.get(name, T("جاري المعالجة..."))
 
 
 def friendly_error(e):
     msg = str(e)
     if isinstance(e, urllib.error.HTTPError):
-        return {403: "ممنوع الوصول (403) - الرابط ممكن يكون انتهى", 404: "الملف غير موجود (404)",
-                416: "نطاق غير صالح (416)", 429: "طلبات كتير - حاول بعد شوية (429)"}.get(
-            e.code, f"خطأ من السيرفر ({e.code})")
+        return {403: T("ممنوع الوصول (403) - الرابط ممكن يكون انتهى"), 404: T("الملف غير موجود (404)"),
+                416: T("نطاق غير صالح (416)"), 429: T("طلبات كتير - حاول بعد شوية (429)")}.get(
+            e.code, T("خطأ من السيرفر ({c})", c=e.code))
     if isinstance(e, urllib.error.URLError):
-        return f"تعذر الاتصال: {e.reason}"
+        return T("تعذر الاتصال: {r}", r=e.reason)
     msg = re.sub(r"\x1b\[[0-9;]*m", "", msg).replace("ERROR: ", "")
     if "Sign in to confirm" in msg:
-        return "يوتيوب طالب تسجيل دخول (جرب تحدّث yt-dlp أو استخدم بروكسي)"
+        return T("يوتيوب طالب تسجيل دخول (جرب تحدّث yt-dlp أو استخدم بروكسي)")
     if "Private video" in msg:
-        return "الفيديو خاص"
+        return T("الفيديو خاص")
     if "Video unavailable" in msg:
-        return "الفيديو غير متاح"
+        return T("الفيديو غير متاح")
     return msg[:300] or e.__class__.__name__
 
 

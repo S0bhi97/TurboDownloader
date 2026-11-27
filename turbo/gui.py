@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComb
                                QVBoxLayout, QWidget)
 
 from . import engine as E
+from .i18n import T, LANG, set_language
 
 ACCENT = "#1a73e8"
 
@@ -252,7 +253,7 @@ class BrowserServer(threading.Thread):
                 if u.path == "/add" and q.get("url"):
                     bridge.url_received.emit(q["url"][0], (q.get("referer") or [""])[0])
                     if q.get("close"):
-                        return self._ok("<script>window.close()</script>تمت الإضافة إلى Turbo Downloader"
+                        return self._ok(T("<script>window.close()</script>تمت الإضافة إلى Turbo Downloader")
                                         .encode(), "text/html")
                     return self._ok()
                 self.send_response(404)
@@ -274,18 +275,18 @@ class AddDialog(QDialog):
         self.result_info = None
         self.bridge = Bridge()
         self.bridge.analyzed.connect(self._on_analyzed)
-        self.setWindowTitle("إضافة تحميل جديد")
+        self.setWindowTitle(T("إضافة تحميل جديد"))
         self.setMinimumWidth(620)
 
         lay = QVBoxLayout(self)
         row = QHBoxLayout()
         self.url_edit = QLineEdit(url)
-        self.url_edit.setPlaceholderText("الصق الرابط هنا (يوتيوب، فيسبوك، تيك توك، أو أي رابط ملف)")
+        self.url_edit.setPlaceholderText(T("الصق الرابط هنا (يوتيوب، فيسبوك، تيك توك، أو أي رابط ملف)"))
         self.url_edit.setLayoutDirection(Qt.LeftToRight)
         self.url_edit.returnPressed.connect(self.analyze)
-        self.analyze_btn = QPushButton("تحليل الرابط")
+        self.analyze_btn = QPushButton(T("تحليل الرابط"))
         self.analyze_btn.clicked.connect(self.analyze)
-        row.addWidget(QLabel("الرابط:"))
+        row.addWidget(QLabel(T("الرابط:")))
         row.addWidget(self.url_edit, 1)
         row.addWidget(self.analyze_btn)
         lay.addLayout(row)
@@ -313,20 +314,20 @@ class AddDialog(QDialog):
 
         form = QFormLayout()
         self.name_edit = QLineEdit()
-        form.addRow("اسم الملف:", self.name_edit)
+        form.addRow(T("اسم الملف:"), self.name_edit)
         self.quality = QComboBox()
-        form.addRow("الجودة:", self.quality)
+        form.addRow(T("الجودة:"), self.quality)
         self.quality_row_lbl = form.labelForField(self.quality)
         drow = QHBoxLayout()
         self.dir_edit = QLineEdit()
-        self.dir_edit.setPlaceholderText(f"{settings['save_dir']}  (تلقائي حسب نوع الملف)")
-        b = QPushButton("استعراض...")
+        self.dir_edit.setPlaceholderText(settings['save_dir'] + T("  (تلقائي حسب نوع الملف)"))
+        b = QPushButton(T("استعراض..."))
         b.clicked.connect(self._browse)
         drow.addWidget(self.dir_edit, 1)
         drow.addWidget(b)
-        form.addRow("حفظ في:", drow)
-        self.playlist_cb = QCheckBox("تحميل قائمة التشغيل كاملة")
-        self.subs_cb = QCheckBox("تحميل الترجمة (عربي / إنجليزي) لو موجودة")
+        form.addRow(T("حفظ في:"), drow)
+        self.playlist_cb = QCheckBox(T("تحميل قائمة التشغيل كاملة"))
+        self.subs_cb = QCheckBox(T("تحميل الترجمة (عربي / إنجليزي) لو موجودة"))
         form.addRow("", self.playlist_cb)
         form.addRow("", self.subs_cb)
         lay.addLayout(form)
@@ -336,10 +337,10 @@ class AddDialog(QDialog):
         lay.addWidget(self.status_lbl)
 
         btns = QHBoxLayout()
-        self.start_btn = QPushButton("ابدأ التحميل")
+        self.start_btn = QPushButton(T("ابدأ التحميل"))
         self.start_btn.setObjectName("primary")
-        self.later_btn = QPushButton("تحميل لاحقًا")
-        cancel = QPushButton("إلغاء")
+        self.later_btn = QPushButton(T("تحميل لاحقًا"))
+        cancel = QPushButton(T("إلغاء"))
         self.start_btn.clicked.connect(lambda: self._accept(True))
         self.later_btn.clicked.connect(lambda: self._accept(False))
         cancel.clicked.connect(self.reject)
@@ -364,7 +365,7 @@ class AddDialog(QDialog):
         self.playlist_cb.setVisible(False)
 
     def _browse(self):
-        d = QFileDialog.getExistingDirectory(self, "اختار فولدر الحفظ",
+        d = QFileDialog.getExistingDirectory(self, T("اختار فولدر الحفظ"),
                                              self.dir_edit.text() or self.settings["save_dir"])
         if d:
             self.dir_edit.setText(d)
@@ -377,7 +378,7 @@ class AddDialog(QDialog):
         self.start_btn.setEnabled(False)
         self.later_btn.setEnabled(False)
         self.status_lbl.setStyleSheet("color:#1a73e8")
-        self.status_lbl.setText("⏳ جاري تحليل الرابط...")
+        self.status_lbl.setText(T("⏳ جاري تحليل الرابط..."))
 
         def work():
             try:
@@ -392,7 +393,7 @@ class AddDialog(QDialog):
         self.analyze_btn.setEnabled(True)
         if err:
             self.status_lbl.setStyleSheet("color:#dc2626")
-            self.status_lbl.setText("❌ " + err + "\n(تقدر تضغط «ابدأ التحميل» وهيحاول يحمله كملف عادي)")
+            self.status_lbl.setText("❌ " + err + T("\n(تقدر تضغط «ابدأ التحميل» وهيحاول يحمله كملف عادي)"))
             self.result_info = {"kind": "auto"}
             self.start_btn.setEnabled(True)
             self.later_btn.setEnabled(True)
@@ -412,15 +413,15 @@ class AddDialog(QDialog):
             self.title_lbl.setText(res["title"])
             meta = []
             if res.get("site"):
-                meta.append("الموقع: " + res["site"])
+                meta.append(T("الموقع: ") + res["site"])
             if res.get("uploader"):
-                meta.append("القناة: " + res["uploader"])
+                meta.append(T("القناة: ") + res["uploader"])
             if res.get("duration"):
-                meta.append("المدة: " + E.human_time(res["duration"]))
+                meta.append(T("المدة: ") + E.human_time(res["duration"]))
             if res.get("is_playlist"):
-                meta.append(f"قائمة تشغيل: {res['count']} فيديو")
+                meta.append(T("قائمة تشغيل: {n} فيديو", n=res['count']))
             if not res.get("has_ffmpeg"):
-                meta.append("⚠️ FFmpeg مش موجود - الجودات العالية (1080p+) محتاجاه")
+                meta.append(T("⚠️ FFmpeg مش موجود - الجودات العالية (1080p+) محتاجاه"))
             self.meta_lbl.setText("   •   ".join(meta))
             self.name_edit.setText(res["title"])
             self.name_edit.setEnabled(not res.get("is_playlist"))
@@ -440,10 +441,10 @@ class AddDialog(QDialog):
         else:
             self._set_media_mode(False)
             self.title_lbl.setText(res["filename"])
-            meta = ["الحجم: " + (E.human_size(res["total"]) if res["total"] else "غير معروف"),
-                    "النوع: " + E.CATEGORIES[res["category"]][0],
-                    "الاستكمال: " + ("مدعوم ✅ (تحميل متعدد الاتصالات)" if res["resumable"]
-                                    else "غير مدعوم ⚠️")]
+            meta = [T("الحجم: ") + (E.human_size(res["total"]) if res["total"] else T("غير معروف")),
+                    T("النوع: ") + E.CATEGORIES[res["category"]][0],
+                    T("الاستكمال: ") + (T("مدعوم ✅ (تحميل متعدد الاتصالات)") if res["resumable"]
+                                    else T("غير مدعوم ⚠️"))]
             self.meta_lbl.setText("   •   ".join(meta))
             self.name_edit.setText(res["filename"])
         self.start_btn.setEnabled(True)
@@ -482,25 +483,25 @@ class AddDialog(QDialog):
 class BatchDialog(QDialog):
     def __init__(self, parent):
         super().__init__(parent)
-        self.setWindowTitle("إضافة مجموعة روابط")
+        self.setWindowTitle(T("إضافة مجموعة روابط"))
         self.resize(600, 400)
         lay = QVBoxLayout(self)
-        lay.addWidget(QLabel("حط كل رابط في سطر (فيديوهات يوتيوب أو ملفات):"))
+        lay.addWidget(QLabel(T("حط كل رابط في سطر (فيديوهات يوتيوب أو ملفات):")))
         self.text = QPlainTextEdit()
         self.text.setLayoutDirection(Qt.LeftToRight)
         lay.addWidget(self.text)
         self.quality = QComboBox()
-        for lbl, h in (("أفضل جودة", 0), ("1080p", 1080), ("720p", 720), ("480p", 480),
-                       ("صوت فقط MP3", -1)):
+        for lbl, h in ((T("أفضل جودة"), 0), ("1080p", 1080), ("720p", 720), ("480p", 480),
+                       (T("صوت فقط MP3"), -1)):
             self.quality.addItem(lbl, h)
         row = QHBoxLayout()
-        row.addWidget(QLabel("جودة الفيديوهات:"))
+        row.addWidget(QLabel(T("جودة الفيديوهات:")))
         row.addWidget(self.quality)
         row.addStretch()
         lay.addLayout(row)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        bb.button(QDialogButtonBox.Ok).setText("إضافة وبدء التحميل")
-        bb.button(QDialogButtonBox.Cancel).setText("إلغاء")
+        bb.button(QDialogButtonBox.Ok).setText(T("إضافة وبدء التحميل"))
+        bb.button(QDialogButtonBox.Cancel).setText(T("إلغاء"))
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
         lay.addWidget(bb)
@@ -530,56 +531,61 @@ class SettingsDialog(QDialog):
     def __init__(self, parent, settings):
         super().__init__(parent)
         self.settings = settings
-        self.setWindowTitle("الإعدادات")
-        self.setMinimumWidth(560)
+        self.setWindowTitle(T("الإعدادات"))
+        self.setMinimumWidth(680)
         lay = QVBoxLayout(self)
         form = QFormLayout()
         drow = QHBoxLayout()
         self.dir_edit = QLineEdit(settings["save_dir"])
-        b = QPushButton("استعراض...")
+        b = QPushButton(T("استعراض..."))
         b.clicked.connect(lambda: self._pick_dir(self.dir_edit))
         drow.addWidget(self.dir_edit, 1)
         drow.addWidget(b)
-        form.addRow("فولدر التحميل:", drow)
-        self.cat_cb = QCheckBox("تقسيم التحميلات في فولدرات حسب النوع (Video, Music, Programs ...)")
+        form.addRow(T("فولدر التحميل:"), drow)
+        self.cat_cb = QCheckBox(T("تقسيم التحميلات في فولدرات حسب النوع (Video, Music, Programs ...)"))
         self.cat_cb.setChecked(settings["category_folders"])
         form.addRow("", self.cat_cb)
         self.conn = QSpinBox()
         self.conn.setRange(1, 32)
         self.conn.setValue(settings["connections"])
-        form.addRow("عدد الاتصالات لكل ملف:", self.conn)
+        form.addRow(T("عدد الاتصالات لكل ملف:"), self.conn)
         self.conc = QSpinBox()
         self.conc.setRange(1, 20)
         self.conc.setValue(settings["max_concurrent"])
-        form.addRow("عدد التحميلات في نفس الوقت:", self.conc)
+        form.addRow(T("عدد التحميلات في نفس الوقت:"), self.conc)
         self.speed = QSpinBox()
         self.speed.setRange(0, 10_000_000)
         self.speed.setSuffix(" KB/s")
-        self.speed.setSpecialValueText("بدون حد")
+        self.speed.setSpecialValueText(T("بدون حد"))
         self.speed.setValue(settings["speed_limit_kb"])
-        form.addRow("حد السرعة:", self.speed)
+        form.addRow(T("حد السرعة:"), self.speed)
         self.retries = QSpinBox()
         self.retries.setRange(0, 100)
         self.retries.setValue(settings["retries"])
-        form.addRow("عدد مرات إعادة المحاولة:", self.retries)
+        form.addRow(T("عدد مرات إعادة المحاولة:"), self.retries)
         self.proxy = QLineEdit(settings.get("proxy", ""))
-        self.proxy.setPlaceholderText("مثال: http://127.0.0.1:8080  أو  socks5://127.0.0.1:1080")
+        self.proxy.setPlaceholderText(T("مثال: http://127.0.0.1:8080  أو  socks5://127.0.0.1:1080"))
         self.proxy.setLayoutDirection(Qt.LeftToRight)
-        form.addRow("بروكسي:", self.proxy)
+        form.addRow(T("بروكسي:"), self.proxy)
         frow = QHBoxLayout()
         self.ff = QLineEdit(settings.get("ffmpeg_path", ""))
-        self.ff.setPlaceholderText(E.find_ffmpeg(settings) or "غير موجود")
-        fb = QPushButton("استعراض...")
+        self.ff.setPlaceholderText(E.find_ffmpeg(settings) or T("غير موجود"))
+        fb = QPushButton(T("استعراض..."))
         fb.clicked.connect(self._pick_ff)
         frow.addWidget(self.ff, 1)
         frow.addWidget(fb)
-        form.addRow("مسار FFmpeg:", frow)
-        self.clip = QCheckBox("مراقبة الحافظة (يلقط أي رابط تنسخه)")
+        form.addRow(T("مسار FFmpeg:"), frow)
+        self.clip = QCheckBox(T("مراقبة الحافظة (يلقط أي رابط تنسخه)"))
         self.clip.setChecked(settings["clipboard_monitor"])
         form.addRow("", self.clip)
-        self.notify = QCheckBox("إشعار لما التحميل يخلص")
+        self.notify = QCheckBox(T("إشعار لما التحميل يخلص"))
         self.notify.setChecked(settings["notify_on_complete"])
         form.addRow("", self.notify)
+        self.lang = QComboBox()
+        for code, name in (("ar", "العربية"), ("en", "English")):
+            self.lang.addItem(name, code)
+        self.lang.setCurrentIndex(0 if LANG == "ar" else 1)
+        form.addRow(T("اللغة:"), self.lang)
         lay.addLayout(form)
 
         port = settings["browser_port"]
@@ -588,13 +594,15 @@ class SettingsDialog(QDialog):
         box = QFrame()
         box.setObjectName("card")
         bl = QVBoxLayout(box)
-        bl.addWidget(QLabel("<b>الربط مع المتصفح</b> — الطريقة الأفضل: ثبّت الإضافة من فولدر "
+        info = QLabel(T("<b>الربط مع المتصفح</b> — الطريقة الأفضل: ثبّت الإضافة من فولدر "
                             "<code>browser_extension</code> (شوف ملف README).<br>"
                             "أو اعمل Bookmark جديد وحط فيه الكود ده كرابط، واضغط عليه في أي صفحة فيديو:"))
+        info.setWordWrap(True)
+        bl.addWidget(info)
         self.bm = QLineEdit(bm)
         self.bm.setReadOnly(True)
         self.bm.setLayoutDirection(Qt.LeftToRight)
-        cb = QPushButton("نسخ الكود")
+        cb = QPushButton(T("نسخ الكود"))
         cb.clicked.connect(lambda: QApplication.clipboard().setText(bm))
         r = QHBoxLayout()
         r.addWidget(self.bm, 1)
@@ -603,19 +611,19 @@ class SettingsDialog(QDialog):
         lay.addWidget(box)
 
         bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
-        bb.button(QDialogButtonBox.Save).setText("حفظ")
-        bb.button(QDialogButtonBox.Cancel).setText("إلغاء")
+        bb.button(QDialogButtonBox.Save).setText(T("حفظ"))
+        bb.button(QDialogButtonBox.Cancel).setText(T("إلغاء"))
         bb.accepted.connect(self._save)
         bb.rejected.connect(self.reject)
         lay.addWidget(bb)
 
     def _pick_dir(self, edit):
-        d = QFileDialog.getExistingDirectory(self, "اختار فولدر", edit.text())
+        d = QFileDialog.getExistingDirectory(self, T("اختار فولدر"), edit.text())
         if d:
             edit.setText(d)
 
     def _pick_ff(self):
-        f, _ = QFileDialog.getOpenFileName(self, "اختار ffmpeg", "", "ffmpeg (ffmpeg*)")
+        f, _ = QFileDialog.getOpenFileName(self, T("اختار ffmpeg"), "", "ffmpeg (ffmpeg*)")
         if f:
             self.ff.setText(f)
 
@@ -632,17 +640,23 @@ class SettingsDialog(QDialog):
         s["clipboard_monitor"] = self.clip.isChecked()
         s["notify_on_complete"] = self.notify.isChecked()
         s.save()
+        new_lang = self.lang.currentData()
+        if new_lang != LANG:
+            set_language(s, new_lang)
+            QMessageBox.information(self, E.APP_NAME, T("اللغة الجديدة هتشتغل لما تفتح البرنامج تاني.")
+                                    + "\n" + {"ar": "The new language will apply after you restart the program.",
+                                              "en": "اللغة الجديدة هتشتغل لما تفتح البرنامج تاني."}[LANG])
         self.accept()
 
 
 # ================================================================== النافذة الرئيسية
-COLS = ["اسم الملف", "الحجم", "التقدم", "السرعة", "الوقت المتبقي", "الحالة", "تاريخ الإضافة"]
+COLS = [T("اسم الملف"), T("الحجم"), T("التقدم"), T("السرعة"), T("الوقت المتبقي"), T("الحالة"), T("تاريخ الإضافة")]
 
 FILTERS = [
-    ("all", "كل التحميلات"),
-    ("video", "  فيديو"), ("audio", "  صوت"), ("compressed", "  ملفات مضغوطة"),
-    ("documents", "  مستندات"), ("programs", "  برامج"), ("images", "  صور"), ("other", "  أخرى"),
-    ("active", "جاري التحميل"), ("unfinished", "غير مكتمل"), ("done", "مكتمل"),
+    ("all", T("كل التحميلات")),
+    ("video", T("  فيديو")), ("audio", T("  صوت")), ("compressed", T("  ملفات مضغوطة")),
+    ("documents", T("  مستندات")), ("programs", T("  برامج")), ("images", T("  صور")), ("other", T("  أخرى")),
+    ("active", T("جاري التحميل")), ("unfinished", T("غير مكتمل")), ("done", T("مكتمل")),
 ]
 
 
@@ -657,7 +671,7 @@ class MainWindow(QMainWindow):
         self.filter = "all"
         self._last_clip = ""
         self._quitting = False
-        self.setWindowTitle(f"{E.APP_NAME} — توربو داونلودر")
+        self.setWindowTitle(E.APP_NAME + T(" — توربو داونلودر"))
         self.setWindowIcon(make_app_icon())
         self.resize(1150, 680)
 
@@ -685,7 +699,7 @@ class MainWindow(QMainWindow):
 
     # -------------------------------------------------------------- البناء
     def _build_toolbar(self):
-        tb = QToolBar("الأدوات")
+        tb = QToolBar(T("الأدوات"))
         tb.setIconSize(QSize(30, 30))
         tb.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
         tb.setMovable(False)
@@ -699,18 +713,18 @@ class MainWindow(QMainWindow):
             tb.addAction(a)
             return a
 
-        act("إضافة رابط", "add", lambda: self.show_add(), "Ctrl+N")
-        act("مجموعة روابط", "batch", self.show_batch)
+        act(T("إضافة رابط"), "add", lambda: self.show_add(), "Ctrl+N")
+        act(T("مجموعة روابط"), "batch", self.show_batch)
         tb.addSeparator()
-        self.a_resume = act("استئناف", "resume", self.resume_selected)
-        self.a_pause = act("إيقاف", "pause", self.pause_selected)
-        act("إيقاف الكل", "stopall", self.mgr.pause_all)
-        act("استئناف الكل", "resumeall", self.mgr.resume_all)
+        self.a_resume = act(T("استئناف"), "resume", self.resume_selected)
+        self.a_pause = act(T("إيقاف"), "pause", self.pause_selected)
+        act(T("إيقاف الكل"), "stopall", self.mgr.pause_all)
+        act(T("استئناف الكل"), "resumeall", self.mgr.resume_all)
         tb.addSeparator()
-        self.a_delete = act("حذف", "delete", lambda: self.delete_selected(False), "Delete")
-        act("فتح الفولدر", "folder", self.open_selected_folder)
+        self.a_delete = act(T("حذف"), "delete", lambda: self.delete_selected(False), "Delete")
+        act(T("فتح الفولدر"), "folder", self.open_selected_folder)
         tb.addSeparator()
-        act("الإعدادات", "settings", self.show_settings)
+        act(T("الإعدادات"), "settings", self.show_settings)
 
     def _build_body(self):
         split = QSplitter()
@@ -734,7 +748,7 @@ class MainWindow(QMainWindow):
         rl = QVBoxLayout(right)
         rl.setContentsMargins(0, 0, 0, 0)
         self.search = QLineEdit()
-        self.search.setPlaceholderText("🔍 بحث في التحميلات...")
+        self.search.setPlaceholderText(T("🔍 بحث في التحميلات..."))
         self.search.textChanged.connect(lambda _: self.refresh())
         rl.addWidget(self.search)
 
@@ -770,13 +784,13 @@ class MainWindow(QMainWindow):
         self.d_info = QLabel()
         self.d_info.setWordWrap(True)
         self.seg_bar = SegmentsBar()
-        dl.addWidget(QLabel("<b>الرابط:</b>"), 0, 0)
+        dl.addWidget(QLabel(T("<b>الرابط:</b>")), 0, 0)
         dl.addWidget(self.d_url, 0, 1)
-        dl.addWidget(QLabel("<b>المسار:</b>"), 1, 0)
+        dl.addWidget(QLabel(T("<b>المسار:</b>")), 1, 0)
         dl.addWidget(self.d_path, 1, 1)
-        dl.addWidget(QLabel("<b>التفاصيل:</b>"), 2, 0)
+        dl.addWidget(QLabel(T("<b>التفاصيل:</b>")), 2, 0)
         dl.addWidget(self.d_info, 2, 1)
-        dl.addWidget(QLabel("<b>الأجزاء:</b>"), 3, 0)
+        dl.addWidget(QLabel(T("<b>الأجزاء:</b>")), 3, 0)
         dl.addWidget(self.seg_bar, 3, 1)
         dl.setColumnStretch(1, 1)
         rl.addWidget(self.details)
@@ -796,11 +810,11 @@ class MainWindow(QMainWindow):
         self.tray = QSystemTrayIcon(make_app_icon(), self)
         self.tray.setToolTip(E.APP_NAME)
         m = QMenu()
-        m.addAction("فتح البرنامج", self._show_from_tray)
-        m.addAction("إضافة رابط", lambda: (self._show_from_tray(), self.show_add()))
+        m.addAction(T("فتح البرنامج"), self._show_from_tray)
+        m.addAction(T("إضافة رابط"), lambda: (self._show_from_tray(), self.show_add()))
         m.addSeparator()
-        m.addAction("إيقاف الكل", self.mgr.pause_all)
-        m.addAction("خروج", self.quit_app)
+        m.addAction(T("إيقاف الكل"), self.mgr.pause_all)
+        m.addAction(T("خروج"), self.quit_app)
         self.tray.setContextMenu(m)
         self.tray.activated.connect(
             lambda r: self._show_from_tray() if r == QSystemTrayIcon.Trigger else None)
@@ -863,10 +877,10 @@ class MainWindow(QMainWindow):
                 self.table.takeTopLevelItem(self.table.indexOfTopLevelItem(row))
         active = sum(1 for it in self.mgr.items if it.status == "downloading")
         done = sum(1 for it in self.mgr.items if it.status == "completed")
-        self.sb_count.setText(f"  التحميلات: {len(self.mgr.items)}   •   جاري: {active}   •   مكتمل: {done}")
-        self.sb_speed.setText(f"السرعة الكلية: {E.human_speed(self.mgr.total_speed)}  ")
+        self.sb_count.setText(T("  التحميلات: {n}   •   جاري: {a}   •   مكتمل: {d}", n=len(self.mgr.items), a=active, d=done))
+        self.sb_speed.setText(T("السرعة الكلية: {s}  ", s=E.human_speed(self.mgr.total_speed)))
         if self.tray:
-            self.tray.setToolTip(f"{E.APP_NAME}\nجاري: {active} — {E.human_speed(self.mgr.total_speed)}")
+            self.tray.setToolTip(E.APP_NAME + "\n" + T("جاري: {a} — {s}", a=active, s=E.human_speed(self.mgr.total_speed)))
         self._update_details()
 
     def _update_details(self):
@@ -877,11 +891,11 @@ class MainWindow(QMainWindow):
             return
         self.d_url.setText(it.url if len(it.url) < 140 else it.url[:137] + "...")
         self.d_path.setText(it.filepath or "-")
-        parts = [f"تم تحميل {E.human_size(it.downloaded)} من {E.human_size(it.total)}"]
+        parts = [T("تم تحميل {a} من {b}", a=E.human_size(it.downloaded), b=E.human_size(it.total))]
         if it.kind == "http":
-            parts.append("الاستكمال: " + ("مدعوم" if it.resumable else "غير مدعوم"))
+            parts.append(T("الاستكمال: ") + (T("مدعوم") if it.resumable else T("غير مدعوم")))
         if it.connections:
-            parts.append(f"الاتصالات: {it.connections}")
+            parts.append(T("الاتصالات: {n}", n=it.connections))
         if it.detail:
             parts.append(it.detail)
         if it.error:
@@ -936,10 +950,10 @@ class MainWindow(QMainWindow):
         ids = self.selected_ids()
         if not ids:
             return
-        msg = f"حذف {len(ids)} تحميل من القائمة؟"
+        msg = T("حذف {n} تحميل من القائمة؟", n=len(ids))
         if with_file:
-            msg = f"حذف {len(ids)} تحميل مع الملفات من الجهاز نهائيًا؟"
-        if QMessageBox.question(self, "تأكيد الحذف", msg) != QMessageBox.Yes:
+            msg = T("حذف {n} تحميل مع الملفات من الجهاز نهائيًا؟", n=len(ids))
+        if QMessageBox.question(self, T("تأكيد الحذف"), msg) != QMessageBox.Yes:
             return
         for i in ids:
             self.mgr.remove(i, delete_file=with_file)
@@ -970,17 +984,17 @@ class MainWindow(QMainWindow):
         it = self.mgr.get(ids[0])
         m = QMenu(self)
         if it.status == "completed":
-            m.addAction("فتح الملف", lambda: open_path(it.filepath))
-        m.addAction("فتح الفولدر", self.open_selected_folder)
+            m.addAction(T("فتح الملف"), lambda: open_path(it.filepath))
+        m.addAction(T("فتح الفولدر"), self.open_selected_folder)
         m.addSeparator()
-        m.addAction("استئناف", self.resume_selected)
-        m.addAction("إيقاف", self.pause_selected)
-        m.addAction("إعادة التحميل من الأول", lambda: [self.mgr.redownload(i) for i in ids])
+        m.addAction(T("استئناف"), self.resume_selected)
+        m.addAction(T("إيقاف"), self.pause_selected)
+        m.addAction(T("إعادة التحميل من الأول"), lambda: [self.mgr.redownload(i) for i in ids])
         m.addSeparator()
-        m.addAction("نسخ الرابط", lambda: self._copy(it.url))
+        m.addAction(T("نسخ الرابط"), lambda: self._copy(it.url))
         m.addSeparator()
-        m.addAction("حذف من القائمة", lambda: self.delete_selected(False))
-        m.addAction("حذف مع الملف", lambda: self.delete_selected(True))
+        m.addAction(T("حذف من القائمة"), lambda: self.delete_selected(False))
+        m.addAction(T("حذف مع الملف"), lambda: self.delete_selected(True))
         m.exec(self.table.viewport().mapToGlobal(pos))
 
     def _copy(self, text):
@@ -1009,7 +1023,7 @@ class MainWindow(QMainWindow):
 
     def _notify_done(self, it):
         if self.tray and self.settings.get("notify_on_complete"):
-            self.tray.showMessage("اكتمل التحميل ✅", it.filename or it.url,
+            self.tray.showMessage(T("اكتمل التحميل ✅"), it.filename or it.url,
                                   QSystemTrayIcon.Information, 5000)
 
     # -------------------------------------------------------------- الخروج
@@ -1017,7 +1031,7 @@ class MainWindow(QMainWindow):
         if not self._quitting and self.tray and any(
                 it.status in ("downloading", "queued") for it in self.mgr.items):
             self.hide()
-            self.tray.showMessage(E.APP_NAME, "البرنامج شغال في الخلفية والتحميلات مكملة",
+            self.tray.showMessage(E.APP_NAME, T("البرنامج شغال في الخلفية والتحميلات مكملة"),
                                   QSystemTrayIcon.Information, 3000)
             ev.ignore()
             return
@@ -1065,7 +1079,7 @@ def run():
             pass
     app = QApplication(sys.argv)
     app.setApplicationName(E.APP_NAME)
-    app.setLayoutDirection(Qt.RightToLeft)
+    app.setLayoutDirection(Qt.RightToLeft if LANG == "ar" else Qt.LeftToRight)
     app.setWindowIcon(make_app_icon())
     app.setQuitOnLastWindowClosed(False)
     f = QFont("Segoe UI", 10) if sys.platform.startswith("win") else app.font()
